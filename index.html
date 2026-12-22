@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MoodKoi · Work companion</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% 0,#15434d,#0a1926 54%);min-height:100vh;color:#f6f5ec;font:16px/1.55 system-ui}main{max-width:810px;margin:auto;padding:5vh 20px}header,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between}strong{font-size:22px}small,label,summary{color:#97dcd4}h1{font:normal 54px Georgia;margin:32px 0 0}p{color:#adc3cd}section,details{background:#102736;border:1px solid #345260;border-radius:20px;padding:22px;margin:16px 0}button,input,textarea{font:inherit;color:inherit;background:#173949;border:1px solid #426271;padding:10px 14px;border-radius:12px;max-width:100%}button,summary{cursor:pointer}button:hover{border-color:#ff956c}textarea{width:100%;resize:vertical;margin:12px 0;background:#091c29}button.main{color:#16222b;background:#ffac81;font-weight:bold}#out{font-size:21px;min-height:75px;overflow-wrap:anywhere;white-space:pre-wrap;margin:10px 0 20px}details button{margin:4px 0}.row input{flex:1}svg{vertical-align:middle}#chips button{font-size:14px;padding:7px 10px}button:disabled{opacity:.5}
+</style>
+<main><header><strong><svg width="42" height="40" viewBox="0 0 48 44"><path fill="#ff986a" d="M3 27Q11 2 35 16L46 8 44 26 35 20Q18 41 3 27"/><path fill="#ffe4c7" d="M13 13Q17 22 24 29L29 25Q21 17 21 11"/><circle cx="9" cy="24" r="2"/></svg> MoodKoi</strong><small id="meta">Connecting…</small></header>
+<h1 id="title">Walter</h1><p>Work companion &nbsp; / &nbsp; English · Public by default</p>
+<section><small id="route">PUBLIC · GUEST</small><div id="out" aria-live="polite">What shall we work on?</div>
+<div id="chips" class="row"><button>Introduce yourself</button><button>Next task?</button><button>Private note?</button><button>My test failed</button></div>
+<textarea id="q" rows="2" placeholder="Ask in English…"></textarea>
+<div class="row"><button class="main" id="send">Ask</button><button id="mic">Microphone</button><button id="speak">Read aloud</button><button id="clear">Clear display</button></div></section>
+<details><summary>Owner controls · this tab only</summary>
+<p>Enter the terminal code for each action. Hide the projector before private use. A grant lets anyone in this tab read the project note.</p>
+<input type="password" id="code" autocomplete="off" placeholder="Terminal owner code">
+<div><button data-a="ask">Ask privately</button> <button data-a="grant">Share project note · 5 min</button> <button data-a="revoke">Revoke & clear</button></div>
+<textarea id="edit" rows="2" placeholder="New value to save. Empty notes clear the value."></textarea>
+<button data-a="name">Rename</button> <button data-a="project">Save project note</button> <button data-a="personal">Save private note</button>
+</details><small>Demo data only · Text works offline in Rules mode. Browser voice services may send audio or text to a provider. No speaker verification yet.</small></main>
+<script>
+const el=id=>document.getElementById(id)
+let session,busy=false,canSpeak=false,revision=0
+function clearUI(){revision++
+ window.speechSynthesis?.cancel();canSpeak=false
+ for(const id of ['code','q','edit']) el(id).value=''
+ el('out').textContent='What shall we work on?';el('route').textContent='PUBLIC · GUEST'
+}
+async function post(path,payload){
+ const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+ const d=await r.json();if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'Invalid input');return d
+}
+post('/session',{}).then(d=>{session=d.session;el('title').textContent=d.name;el('meta').textContent=d.model+' · Local demo'}).catch(e=>el('meta').textContent=e.message)
+async function run(action='ask',owner=false){
+ if(!session||busy)return
+ const text=el(action==='ask'?'q':'edit').value.trim(),code=owner?el('code').value:''
+ clearUI();const current=revision;busy=true;el('out').textContent='Working…'
+ try{
+ const d=await post('/turn',{session,action,text,code,private:owner&&action==='ask'})
+ if(current!==revision)return;el('out').textContent=d.reply;el('route').textContent=d.route
+ canSpeak=!owner&&d.route!=='Project note'
+ if(action==='name')el('title').textContent=text
+ }catch(e){el('out').textContent=e.message}finally{busy=false}
+}
+el('send').onclick=()=>run()
+document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>run(b.dataset.a,true))
+document.querySelectorAll('#chips button').forEach(b=>b.onclick=()=>el('q').value=b.textContent)
+el('clear').onclick=clearUI
+el('speak').onclick=()=>{if(!canSpeak||!window.speechSynthesis)return;const u=new SpeechSynthesisUtterance(el('out').textContent);u.lang='en-GB';speechSynthesis.speak(u)}
+el('mic').onclick=()=>{
+ const R=window.SpeechRecognition||window.webkitSpeechRecognition
+ if(!R)return alert('Speech input unavailable. Please type instead.')
+ const r=new R();r.lang='en-US';r.onresult=e=>el('q').value=e.results[0][0].transcript
+ r.onerror=e=>alert(e.error+' — Type instead.');r.start()
+}
+window.addEventListener('pagehide',clearUI);document.addEventListener('visibilitychange',()=>{if(document.hidden)clearUI()})
+</script></html>

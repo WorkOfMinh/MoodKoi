@@ -1,0 +1,58 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Environment and credentials
+.env*
+!.env.example
+secrets/
+
+# Local databases
+*.db*
+*.sqlite*
+*.sqlite3*
+
+# AI models and weights
+*.gguf
+*.safetensors
+*.onnx
+*.pt
+*.pth
+
+# Private user data
+data/private/
+recordings/
+voiceprints/
+embeddings/
+memories/
+
+# Audio recordings
+*.wav
+*.mp3
+*.webm
+*.flac
+
+# Logs and cache
+*.log
+logs/
+.cache/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+*.bak
+
+# IDE
+.vscode/
+.idea/
+
+# Operating system
+.DS_Store
+Thumbs.db
+desktop.ini
