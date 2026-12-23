@@ -60,6 +60,76 @@ class PrivacyTests(unittest.TestCase):
             call.return_value.raise_for_status.return_value.json.return_value={'message':{'content':'Hello'}}
             self.assertEqual(self.send('explain Python').json()['reply'],'Hello')
             self.assertNotIn('879',str(call.call_args))
+    def test_rules_fallback(self):
+        response = self.send("Explain quantum computing")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json()["route"],
+            "Rules · limited topics"
+        )
+    def test_ollama_offline(self):
+        with patch.object(app, "MODEL", "demo"), \
+                patch("app.httpx.post") as call:
+
+            call.side_effect = app.httpx.ConnectError(
+                "Ollama unavailable"
+            )
+
+            response = self.send("Explain Python")
+
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()["route"], "Offline")
+    def test_ollama_invalid_response(self):
+        with patch.object(app, "MODEL", "demo"), \
+                patch("app.httpx.post") as call:
+
+            call.return_value.raise_for_status.return_value.json.return_value = {}
+
+            response = self.send("Explain Python")
+
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()["route"], "Offline")
+    def test_private_request_never_calls_llm(self):
+        with patch.object(app, "MODEL", "demo"), \
+                patch("app.httpx.post") as call:
+
+            response = self.send("Show my private notes")
+
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()["route"], "Denied")
+
+            call.assert_not_called()
+    def test_project_note_never_calls_llm(self):
+        self.send("Confidential project", "project", True)
+        self.send("", "grant", True)
+
+        with patch.object(app, "MODEL", "demo"), \
+                patch("app.httpx.post") as call:
+
+            response = self.send("Show project notes")
+
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(
+                response.json()["reply"],
+                "Confidential project"
+            )
+
+            call.assert_not_called()
+    def test_serious_mode_never_calls_llm(self):
+        with patch.object(app, "MODEL", "demo"), \
+                patch("app.httpx.post") as call:
+
+            response = self.send(
+                "I'm exhausted. My test failed.",
+                owner=True,
+                private=True
+            )
+
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("Support", response.json()["route"])
+
+            call.assert_not_called()
 
 
 if __name__ == '__main__':
